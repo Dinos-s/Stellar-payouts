@@ -1,8 +1,5 @@
-'use client'
-
 import { useState } from 'react'
-
-import UploadCSV from '@/components/UploadCSV'
+import UploadCSV from './components/UploadCSV'
 
 type Payment = {
   name: string
@@ -47,17 +44,21 @@ export default function Home() {
 
   const handleProcess = async () => {
     setLoading(true)
-    try {
-      const res = await fetch('/api/payout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payments }),
-      })
-      const data: Result = await res.json()
-      setResult(data)
-    } finally {
-      setLoading(false)
-    }
+
+      // Simulação de processamento
+      const results = payments.map((p, index) => ({
+        ...p,
+        status: 'success',
+        txHash: `tx_${index}_${Date.now()}`,
+      }))
+      
+      setTimeout(() => {
+        setResult({ 
+          total: payments.length, 
+          processed: results 
+        })
+        setLoading(false)
+      }, 1000)
   }
 
   const templateModel = () => {

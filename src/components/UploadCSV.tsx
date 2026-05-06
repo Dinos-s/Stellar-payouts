@@ -1,7 +1,5 @@
-'use client'
-
 import Papa from 'papaparse'
-import { validatorCSV } from '@/lib/csvValidator'
+import { validatorCSV } from '../lib/csvValidator'
 import { useState } from 'react'
 
 type Payment = {
