@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import UploadCSV from './components/UploadCSV'
+import { buildPayments } from './services/payoutBuilder'
 
 type Payment = {
   name: string
-  wallet: string
+  handle: string
   amount: number
 }
 
@@ -12,18 +13,25 @@ type ProcessedPayment = Payment & {
   txHash: string
 }
 
+type PaymentError = {
+  name: string
+  handle: string
+  error: string
+}
+
 type Result = {
   total: number
   processed: ProcessedPayment[]
+  errors: PaymentError[]
 }
 
 const MOCK_PAYMENTS: Payment[] = [
-  { name: 'João Silva', wallet: 'GABC123...XYZ', amount: 500 },
-  { name: 'Maria Souza', wallet: 'GXYZ456...ABC', amount: 750 },
-  { name: 'Carlos Lima', wallet: 'GHI789...DEF', amount: 300 },
+  { name: 'João Silva', handle: '@joao', amount: 500 },
+  { name: 'Maria Souza', handle: '@maria', amount: 750 },
+  { name: 'Carlos Lima', handle: '@carlos', amount: 300 },
 ]
 
-export default function Home() {
+export default function App() {
   const [payments, setPayments] = useState<Payment[]>([])
   const [result, setResult] = useState<Result | null>(null)
   const [loading, setLoading] = useState(false)
@@ -42,31 +50,57 @@ export default function Home() {
     setUploading(prev => prev + 1)
   }
 
-  const handleProcess = async () => {
+  // const handleProcess = async () => {
+  //   setLoading(true)
+
+  //     // Simulação de processamento
+  //     const results = payments.map((p, index) => ({
+  //       ...p,
+  //       status: 'success',
+  //       txHash: `tx_${index}_${Date.now()}`,
+  //     }))
+      
+      // setTimeout(() => {
+      //   setResult({ 
+      //     total: payments.length, 
+      //     processed: results 
+      //   })
+      //   setLoading(false)
+      // }, 1000)
+  // }
+
+  const handleProcess = async () => {    
     setLoading(true)
 
-      // Simulação de processamento
-      const results = payments.map((p, index) => ({
-        ...p,
-        status: 'success',
-        txHash: `tx_${index}_${Date.now()}`,
+    try {
+      const response = await buildPayments(payments)
+
+      const results = response.success.map((p, index) => ({
+        name: p.name,
+        handle: p.handle,
+        amount: p.addedAmount,
+        status: 'success' as const,
+        txHash: `tx_${index}_${Date.now()}`
       }))
+     
+      setResult({
+        total: payments.length,
+        processed: results,
+        errors: response.errors
+      })
       
-      setTimeout(() => {
-        setResult({ 
-          total: payments.length, 
-          processed: results 
-        })
-        setLoading(false)
-      }, 1000)
+    } catch (error) {
+      console.error('buildPayments falhou:', error)
+    } finally {
+      setLoading(false)
+    }
   }
 
   const templateModel = () => {
-    const conteudoExcel = `name;wallet;amount
-      João Silva;GABC123...XYZ;500
-      Maria Souza;GXYZ456...ABC;750
-      Carlos Lima;GHI789...DEF;300
-    `;
+    const conteudoExcel = `name;handle;amount
+    João Silva;@joao;500
+    Maria Souza;@maria;750
+    Carlos Lima;@carlos;300`;
 
     const blob = new Blob([conteudoExcel], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -95,6 +129,7 @@ export default function Home() {
       {/* Ações principais */}
       <div className="flex flex-wrap gap-2 mb-6">
         <button
+          type='button'
           onClick={templateModel}
           className="px-4 h-9 rounded-lg border border-zinc-200 text-sm text-zinc-700 hover:bg-zinc-50"
         >
@@ -102,16 +137,18 @@ export default function Home() {
         </button>
 
         <button
+          type='button'
           onClick={loadMockData}
-          className="px-4 h-9 rounded-lg border border-zinc-200 text-sm text-zinc-700 hover:bg-zinc-50"
+          className="px-4 h-9 rounded-lg border border-zinc-200 text-sm text-white hover:bg-zinc-50 hover:text-black"
         >
           ⚡ Carregar mock
         </button>
 
         {payments.length > 0 && (
           <button
+            type='button'
             onClick={handleReset}
-            className="px-4 h-9 rounded-lg border border-zinc-200 text-sm text-zinc-600 hover:bg-zinc-50"
+            className="px-4 h-9 rounded-lg border border-red-400 text-sm text-red-600 hover:bg-zinc-50"
           >
             Limpar
           </button>
@@ -154,9 +191,9 @@ export default function Home() {
             <table className="w-full text-sm">
               <thead className="bg-zinc-50">
                 <tr>
-                  <th className="px-4 py-2 text-left text-xs text-zinc-400">Nome</th>
-                  <th className="px-4 py-2 text-left text-xs text-zinc-400">Carteira</th>
-                  <th className="px-4 py-2 text-right text-xs text-zinc-400">Valor</th>
+                  <th className="px-4 py-2 text-center text-xs text-zinc-400">Nome</th>
+                  <th className="px-4 py-2 text-center text-xs text-zinc-400">Handle</th>
+                  <th className="px-4 py-2 text-center text-xs text-zinc-400">Valor</th>
                 </tr>
               </thead>
               <tbody>
@@ -164,10 +201,10 @@ export default function Home() {
                   <tr key={i} className="border-t">
                     <td className="px-4 py-3">{p.name}</td>
                     <td className="px-4 py-3 text-xs text-zinc-400 font-mono">
-                      {p.wallet}
+                      {p.handle}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      ${p.amount.toLocaleString()}
+                      ${p.amount}
                     </td>
                   </tr>
                 ))}
@@ -178,13 +215,14 @@ export default function Home() {
           {/* Actions */}
           <div className="flex items-center mt-3">
             <span className="text-sm text-zinc-500">
-              Total: ${totalAmount.toLocaleString()}
+              Total: ${totalAmount}
             </span>
 
             <button
+              type="button"
               onClick={handleProcess}
               disabled={loading}
-              className="ml-auto px-4 h-9 rounded-lg bg-zinc-900 text-white text-sm hover:bg-zinc-700 disabled:opacity-40"
+              className="ml-auto px-4 h-9 rounded-lg bg-zinc-900 text-white text-sm hover:bg-zinc-700 disabled:opacity-40 border border-zinc-200"
             >
               {loading ? 'Processando...' : 'Executar pagamentos'}
             </button>
@@ -241,6 +279,14 @@ export default function Home() {
             ))}
           </div>
 
+          {/* Errors */}
+          {result.errors.map((err, index) => (
+            <div key={index} className="bg-red-200 border border-red-400 rounded-md p-3 mb-4">
+              <p className="text-lg text-red-600 mt-1"> {err.error} </p>
+              <p className="font-medium text-zinc-900"> {err.name} {err.handle} </p>
+            </div>
+          ))}
+
           {/* Transaction list */}
           <div className="border border-zinc-100 rounded-xl overflow-hidden">
             {result.processed.map((r, i) => (
@@ -252,7 +298,7 @@ export default function Home() {
                 <span className="font-medium text-zinc-800 flex-1">{r.name}</span>
                 <span className="font-mono text-xs text-zinc-400">{r.txHash}</span>
                 <span className="tabular-nums text-zinc-800 ml-auto">
-                  ${r.amount.toLocaleString()}
+                  ${r.amount}
                 </span>
               </div>
             ))}

@@ -1,0 +1,25 @@
+{
+  "users": [
+    {
+      "id": "1",
+      "name": "João Silva",
+      "handle": "@joao",
+      "publicKey": "GABC123XYZ",
+      "amount": 100
+    },
+    {
+      "id": "2",
+      "name": "Maria Souza",
+      "handle": "@maria",
+      "publicKey": "GXYZ456ABC",
+      "amount": 200
+    },
+    {
+      "id": "3",
+      "name": "Carlos Lima",
+      "handle": "@carlos",
+      "publicKey": "GHI789DEF",
+      "amount": 300
+    }
+  ]
+}

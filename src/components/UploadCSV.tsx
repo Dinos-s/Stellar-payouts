@@ -4,7 +4,8 @@ import { useState } from 'react'
 
 type Payment = {
     name: string
-    wallet: string
+    // wallet: string
+    handle: string
     amount: number
 }
 
